@@ -3,6 +3,7 @@
 /blockchain/cache/
 /blockchain/.env
 /blockchain/local-app-data/
+/Microsoft/Windows/PowerShell/ModuleAnalysisCache
 /uploads/*
 !/uploads/.gitkeep
 .DS_Store
