@@ -2,7 +2,7 @@
 
 **Student:** [Enter your full name]  
 **Course:** Blockchain and Web3 DApp Development  
-**Public GitHub repository:** [Enter your repository URL]  
+**Public GitHub repository:** https://github.com/niyonkurup53/timberchain  
 **Demonstration network:** Hardhat Local (chain ID `31337`)  
 **Contract:** `TimberTraceability` at `0x5FbDB2315678afecb367f032d93F642f64180aa3`
 
