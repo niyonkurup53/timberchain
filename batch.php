@@ -1,0 +1,26 @@
+<?php
+require_once __DIR__ . '/includes/bootstrap.php'; require_login();
+$id=(int)($_GET['id']??0);
+$s=$pdo->prepare('SELECT b.*,f.name forest_name,f.owner_name,f.location,f.permit_reference FROM timber_batches b JOIN forests f ON f.id=b.forest_id WHERE b.id=?');$s->execute([$id]);$b=$s->fetch();
+if(!$b){http_response_code(404);exit('Batch not found.');}
+if($_SERVER['REQUEST_METHOD']==='POST'){verify_csrf();$type=$_POST['event_type']??'';$actor=trim($_POST['actor_name']??'');$from=trim($_POST['from_location']??'');$to=trim($_POST['to_location']??'');$details=trim($_POST['details']??'');
+if(in_array($type,['Transport','Sawmill','Inspection'],true)&&$actor){$q=$pdo->prepare('INSERT INTO supply_events(batch_id,event_type,actor_name,from_location,to_location,details,created_by) VALUES(?,?,?,?,?,?,?)');$q->execute([$id,$type,$actor,$from,$to,$details,current_user()['id']]);flash('Supply-chain event saved. You can now anchor its hash to the blockchain.');redirect('batch.php?id='.$id);}else{$err='Choose an event type and enter the responsible person or organization.';}}
+$ev=$pdo->prepare('SELECT * FROM supply_events WHERE batch_id=? ORDER BY id DESC');$ev->execute([$id]);$events=$ev->fetchAll();
+$publicUrl=(isset($_SERVER['HTTPS'])?'https':'http').'://'.$_SERVER['HTTP_HOST'].rtrim(dirname($_SERVER['PHP_SELF']),'/').'/verify.php?code='.urlencode($b['batch_code']);
+$page_title='Batch '.$b['batch_code'].' | TimberChain';require __DIR__.'/includes/header.php';
+?>
+<div class="page-head"><div><h1><?=e($b['batch_code'])?></h1><p class="muted">Timber batch details and supply-chain history.</p></div><a class="btn btn-light" href="batches.php">Back to batches</a></div>
+<div class="panel"><div class="qr-area"><div><h2><?=e($b['species'])?></h2><p><b>Forest:</b> <?=e($b['forest_name'])?></p><p><b>Owner:</b> <?=e($b['owner_name'])?></p><p><b>Origin:</b> <?=e($b['location'])?></p><p><b>Permit reference:</b> <?=e($b['permit_reference']?:'Not supplied')?></p><p><b>Quantity:</b> <?=e($b['quantity_m3'])?> m³</p><p><b>Harvest date:</b> <?=e($b['harvest_date']?:'Not supplied')?></p><p><b>Status:</b> <span class="badge"><?=e($b['status'])?></span></p><p class="help">Public verification URL: <span class="code"><?=e($publicUrl)?></span></p></div><div><div id="qrcode" class="qr-box"></div><p class="help">Scan to view public batch details.</p></div></div></div>
+<div class="panel"><h2>Blockchain registration</h2><p class="help">Connect the MetaMask account that deployed the contract. The contract must be deployed and configured in assets/js/config.js.</p><p id="walletStatus" class="wallet-status">Wallet not connected.</p><button class="btn" id="connectWallet">Connect MetaMask</button> <button class="btn btn-light" id="registerChain">Register on blockchain</button><p id="chainResult" class="code"></p><?php if($b['blockchain_tx']):?><p><b>Confirmed transaction:</b> <span class="code"><?=e($b['blockchain_tx'])?></span></p><?php endif;?></div>
+<div class="panel"><h2>Add supply-chain event</h2><?php if(!empty($err)):?><div class="alert error"><?=e($err)?></div><?php endif;?>
+<form method="post"><input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><div class="form-grid">
+<div class="field"><label>Event type</label><select name="event_type"><option>Transport</option><option>Sawmill</option><option>Inspection</option></select></div>
+<div class="field"><label>Responsible person / company</label><input name="actor_name" required></div>
+<div class="field"><label>From location</label><input name="from_location"></div><div class="field"><label>To location</label><input name="to_location"></div>
+<div class="field full"><label>Details</label><textarea name="details"></textarea></div></div><button class="btn" style="margin-top:15px">Save event</button></form></div>
+<div class="panel"><h2>Supply-chain timeline</h2><?php if(!$events):?><p class="empty">No supply-chain events recorded.</p><?php endif;?><?php foreach($events as $x):?><div class="event"><b><?=e($x['event_type'])?> — <?=e($x['actor_name'])?></b><br><small><?=e($x['created_at'])?> · <?=e($x['from_location']?:'Origin not set')?> → <?=e($x['to_location']?:'Destination not set')?></small><p><?=e($x['details'])?></p><?php if($x['blockchain_tx']):?><p class="help">Blockchain transaction: <span class="code"><?=e($x['blockchain_tx'])?></span></p><?php else:?><button class="btn btn-light anchorEvent" data-eventid="<?=$x['id']?>">Anchor event on blockchain</button><p id="eventResult-<?=$x['id']?>" class="code"></p><?php endif;?></div><?php endforeach;?></div>
+<script>
+window.TIMBER_BATCH = <?=json_encode(['id'=>(int)$b['id'],'code'=>$b['batch_code'],'species'=>$b['species'],'quantity'=>(string)$b['quantity_m3'],'harvestDate'=>$b['harvest_date']??'','publicUrl'=>$publicUrl],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
+window.TIMBER_EVENTS = <?=json_encode(array_map(static function($x){return ['id'=>(int)$x['id'],'eventType'=>$x['event_type'],'actorName'=>$x['actor_name'],'fromLocation'=>$x['from_location']??'','toLocation'=>$x['to_location']??'','details'=>$x['details']??'','blockchainTx'=>$x['blockchain_tx']??''];},$events),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
+</script>
+<?php require __DIR__.'/includes/footer.php'; ?>

@@ -1,0 +1,8 @@
+/blockchain/node_modules/
+/blockchain/artifacts/
+/blockchain/cache/
+/blockchain/.env
+/blockchain/local-app-data/
+/uploads/*
+!/uploads/.gitkeep
+.DS_Store
